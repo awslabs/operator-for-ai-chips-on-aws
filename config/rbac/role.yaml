@@ -18,6 +18,12 @@ rules:
 - apiGroups:
   - ""
   resources:
+  - namespaces
+  verbs:
+  - manage-kmm-modules
+- apiGroups:
+  - ""
+  resources:
   - nodes
   verbs:
   - get

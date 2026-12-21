@@ -18,7 +18,10 @@ kubectl apply -f https://github.com/awslabs/operator-for-ai-chips-on-aws/release
 
 ### OLM Install
 ```bash
-# Apply NFD rule (required for OLM)
+# Apply NFD rule (required for OLM). The applying identity must pass the NFD
+# validating admission policy: cluster-admin, or an identity granted
+# manage-nfd-nodefeaturerules on the target namespace.
+# See deploy/README.md#admission-policies-cve-2026-155139.
 kubectl apply -f https://github.com/awslabs/operator-for-ai-chips-on-aws/releases/latest/download/nfd-rule.yaml
 
 # Install via OperatorHub or CatalogSource

@@ -1,0 +1,45 @@
+# Minimal, scoped alternative for the ArgoCD (OpenShift GitOps) install path.
+#
+# The ValidatingAdmissionPolicy "nfd-nodefeaturerule-access" installed by the
+# NFD operator denies creation/update of NodeFeatureRules outside
+# "openshift-nfd" unless the caller holds the custom verb
+# "manage-nfd-nodefeaturerules" on the target Namespace object. The chart's
+# nfd-rule.yaml creates the rule in the operator namespace, so the ArgoCD
+# application controller needs this verb there (cluster-admin, the default
+# documented path, has '*' on namespaces and passes without it).
+#
+# Apply this manifest INSTEAD of granting the controller cluster-admin, after
+# also granting it the ordinary permissions for the resources the chart
+# creates (namespaces, OperatorGroups, Subscriptions, NodeFeatureDiscoveries,
+# DeviceConfigs, etc.). This file deliberately only covers the admission-policy
+# gap. Adapt:
+#   - the subject (serviceaccount openshift-gitops-argocd-application-controller
+#     in the openshift-gitops namespace), and
+#   - resourceNames, if you changed the target namespace (default aws-neuron-operator).
+#
+# Note: the KMM ValidatingAdmissionPolicy ("kmm-resource-access") restricts
+# Module creation. The Neuron operator creates its Module at runtime with its
+# own service account; the operator's bundle grants manage-kmm-modules for it,
+# so the ArgoCD controller does not need that verb.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: neuron-deploy-nfd-nodefeaturerules
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    resourceNames: ["aws-neuron-operator"]
+    verbs: ["manage-nfd-nodefeaturerules"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: neuron-deploy-nfd-nodefeaturerules
+subjects:
+  - kind: ServiceAccount
+    name: openshift-gitops-argocd-application-controller
+    namespace: openshift-gitops
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: neuron-deploy-nfd-nodefeaturerules

@@ -5,9 +5,41 @@ Three installation methods for deploying the AWS Neuron Operator with prerequisi
 ## Prerequisites
 
 - Red Hat OpenShift Service on AWS (ROSA) with HCP 4.19+, or OpenShift Container Platform (OCP) 4.19+
-- `oc` CLI with cluster-admin access
+- `oc` CLI with cluster-admin access (or the scoped grants described in [Admission policies](#admission-policies-cve-2026-155139))
 - Cluster with Neuron instance nodes (inf1, inf2, trn1, trn1n)
 - Helm 3.x (for install script and Helm options)
+
+## Admission policies (CVE-2026-155139)
+
+Recent KMM and NFD releases ship cluster-scoped `ValidatingAdmissionPolicy` objects that
+restrict who may create/update their custom resources.
+
+**KMM (v2.5.5 / v2.7.3 / v2.8.1+, `kmm-resource-access`)** — creating or updating a `Module` or
+`BootModuleConfig` requires the custom verb `manage-kmm-modules` /
+`manage-kmm-bootmoduleconfigs` on the target **Namespace** object. The Neuron operator
+creates its `Module` at runtime from its own service account; this release adds
+`manage-kmm-modules` to the operator's bundle RBAC, so OLM installs work out of the box.
+
+**NFD (policy landed in the 4.18–5.2 release branches on 2026-12-20, `nfd-nodefeaturerule-access`)** — creating or updating a
+`NodeFeatureRule` is allowed in `openshift-nfd` for anyone with normal RBAC, but requires
+the custom verb `manage-nfd-nodefeaturerules` on the target **Namespace** object in every
+other namespace. `cluster-admin` passes via `*`. This chart creates the `neuron-nfd-rule`
+in the operator namespace, so whoever applies it needs that verb there or cluster-admin.
+
+Per install method:
+
+- **Helm / `install.sh`** — run as cluster-admin, or grant the applying user/group
+  `manage-nfd-nodefeaturerules` on the target namespace (see
+  [argocd/argocd-scoped-rbac.yaml](argocd/argocd-scoped-rbac.yaml) for an example scoped to the
+  ArgoCD controller service account; adapt the subject and
+  `resourceNames` for other identities).
+- **ArgoCD** — the simplest supported option is granting the ArgoCD application controller
+  cluster-admin (see the next section). To scope it down, apply
+  [argocd/argocd-scoped-rbac.yaml](argocd/argocd-scoped-rbac.yaml) so the controller may
+  create the `NodeFeatureRule` in the operator namespace, plus grant the ordinary
+  permissions for the namespaces, subscriptions and OperatorGroups the chart creates.
+- **OLM** — install as cluster-admin, and apply the `nfd-rule.yaml` from the kustomize
+  overlays or this directory with an identity that passes the NFD policy (cluster-admin).
 
 ## Option 1: ArgoCD (OpenShift GitOps) — recommended
 
@@ -36,6 +68,13 @@ Grant the ArgoCD controller cluster-admin (required to create namespaces and ope
 oc adm policy add-cluster-role-to-user cluster-admin \
   system:serviceaccount:openshift-gitops:openshift-gitops-argocd-application-controller
 ```
+
+> **Simpler alternative:** [argocd/argocd-scoped-rbac.yaml](argocd/argocd-scoped-rbac.yaml)
+> grants the controller only `manage-nfd-nodefeaturerules` on the operator namespace, the
+> single admission-policy-gated permission this chart needs. You must still grant the
+> controller the ordinary RBAC permissions listed in the cluster-admin command above's
+> blast radius (namespaces, OperatorGroups, Subscriptions, etc.) if you do not just use
+> cluster-admin. See [Admission policies](#admission-policies-cve-2026-155139).
 
 ### Deploy with defaults
 

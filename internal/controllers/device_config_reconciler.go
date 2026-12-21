@@ -95,6 +95,11 @@ func (r *DeviceConfigReconciler) SetupWithManager(mgr ctrl.Manager) error {
 //+kubebuilder:rbac:groups=apps,resources=daemonsets,verbs=create;delete;get;list;patch;watch
 //+kubebuilder:rbac:groups=apps,resources=deployments,verbs=create;delete;get;list;patch;watch
 //+kubebuilder:rbac:groups=core,resources=nodes,verbs=get;list;patch;watch
+// Required by the KMM v2.5.5/v2.7.3/v2.8.1+ (CVE-2026-155139) "kmm-resource-access" ValidatingAdmissionPolicy
+// (CVE-2026-155139): Module writers must hold manage-kmm-modules on the target
+// namespace. Granted on all namespaces because the DeviceConfig namespace is
+// arbitrary and the operator is installed cluster-wide.
+//+kubebuilder:rbac:groups=core,resources=namespaces,verbs=manage-kmm-modules
 
 func (r *DeviceConfigReconciler) Reconcile(ctx context.Context, devConfig *awslabsv1beta1.DeviceConfig) (ctrl.Result, error) {
 	res := ctrl.Result{}
